@@ -6,13 +6,18 @@ Butuh    : pip install playwright  lalu  playwright install chromium   (sekali s
 
 Semua angka, grafik, dan kalimat insight dihitung ulang dari data/data_bangunan.xlsx,
 jadi setelah data dibekukan cukup jalankan ulang skrip ini.
+Penyesuaian grafik khusus poster (posisi label, legenda) dilakukan di sini, sehingga grafik dashboard tidak berubah.
 """
 import base64
 import html
+import re
 import sys
 from pathlib import Path
 
 import plotly.offline as po
+from plotly.colors import sample_colorscale
+from shapely.geometry import shape
+from shapely.ops import polylabel
 
 import grafik as g
 import insight as ins
@@ -21,6 +26,7 @@ BASE = Path(__file__).parent
 OUT = BASE / "poster"
 esc = html.escape
 PAPER, RULE, CRIMSON, MAROON, INK, MUTED = "#F5EEE4", "#DCCFC2", "#A31239", "#6B0B26", "#2A1418", "#76645F"
+GRID_LINE = "#EFE7DF"
 
 # Sumber fakta di luar data survei (ditampilkan di poster). Jangan menambah klaim tanpa sumber.
 MASALAH = ("Banjarmasin mencatat 135 titik kebakaran permukiman pada 2024. Menurut Kepala DPKP Kota Banjarmasin, "
@@ -28,6 +34,14 @@ MASALAH = ("Banjarmasin mencatat 135 titik kebakaran permukiman pada 2024. Menur
            "Analisis ini memetakan bangunan rusak yang masih ditempati di lima kecamatan.")
 LABEL_ATAS = "Survei lapangan"
 IDENTITAS = "Muhammad Nafis Putra · 2410817210021 · Visualisasi Data 2026"
+
+# Ukuran (px pada halaman 1123 x 1587). Lebar grafik dihitung dari lebar kolom agar tidak ada yang meluber.
+LEBAR = 1123 - 2 * 38          # lebar isi halaman
+JARAK = 14                     # jarak antarkolom
+KOL3 = (LEBAR - 2 * JARAK) // 3 - 2 - 24   # lebar dalam kartu insight (dikurangi border dan padding)
+KOL2 = (LEBAR - JARAK) // 2 - 2 - 24       # lebar dalam panel baris kedua
+KIRI = 600                                 # lebar panel peta
+KANAN = LEBAR - JARAK - KIRI - 36          # lebar dalam kartu insight utama
 
 
 def b64(p):
@@ -52,6 +66,93 @@ def plot(fig, w, h):
     return fig.to_html(full_html=False, include_plotlyjs=False, config={"staticPlot": True, "displayModeBar": False})
 
 
+# ---------------- grafik versi poster ----------------
+def peta_poster(d, fs):
+    """Peta rusak & masih dihuni; label ditaruh di titik terdalam tiap zona agar tidak terpotong batas."""
+    fig = g.g3_peta(d, "rd", "Rusak dan masih dihuni", fs=fs, colorbar=False)
+    gj, _ = g.muat_geo()
+    titik = {}
+    for ft in gj["features"]:
+        geom = shape(ft["geometry"])
+        if geom.geom_type == "MultiPolygon":
+            geom = max(geom.geoms, key=lambda p: p.area)
+        p = polylabel(geom, tolerance=1e-4)
+        titik[g.short(ft["properties"]["Kecamatan"])] = (p.x, p.y)
+    for a in fig.layout.annotations:
+        m = re.match(r"<b>(.*?)</b>", a.text or "")
+        if m and m.group(1) in titik:
+            a.x, a.y = titik[m.group(1)]
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0))
+    return fig
+
+
+def peringkat(d):
+    """Daftar batang kecil di samping peta: urutan kecamatan menurut % rusak & masih dihuni."""
+    nilai = {k: v for k, v in g.nilai_peta(d, "rd").items() if v[0] == v[0]}   # buang NaN
+    if not nilai:
+        return ""
+    zmax = max(max(v for v, _ in nilai.values()), 1)
+    baris = []
+    for k, (v, n) in sorted(nilai.items(), key=lambda kv: -kv[1][0]):
+        warna = sample_colorscale(g.SKALA_PETA, [min(v / zmax, 1)])[0]
+        baris.append(f'<div class="rk"><div class="rn"><b>{esc(g.short(k))} <em>n={n}{g.kecil(n)}</em></b><span>{g.fmt(v)}</span></div>'
+                     f'<div class="rb"><i style="width:{v / zmax * 100:.0f}%;background:{warna}"></i></div></div>')
+    return ('<div class="rank"><div class="rh">Urutan kecamatan</div>'
+            '<div class="rsub">% bangunan rusak yang masih dihuni</div>' + "".join(baris) + "</div>")
+
+
+def garis_poster(d, fs):
+    """Grafik garis lingkungan: legenda satu baris, angka sumbu y diganti label titik, label tidak bertumpuk."""
+    fig = g.g7_garis(d, fs=fs, ringkas=True)
+    if fig is None:
+        return None
+    fig.update_layout(legend=dict(orientation="h", y=1.0, yanchor="bottom", x=0.5, xanchor="center",
+                                  font=dict(size=fs - 1), itemwidth=30, tracegroupgap=0),
+                      yaxis=dict(showticklabels=False, range=[-16, 114], zeroline=False),
+                      xaxis=dict(tickfont=dict(size=fs - 1)),
+                      margin=dict(l=24, r=24, t=26, b=4))
+    fig.update_traces(cliponaxis=False, marker=dict(size=8), line=dict(width=2.5))
+    for t in fig.data:   # "Lingk. baik" -> "Baik", judul legenda "Lingkungan:" agar muat satu baris
+        t.name = t.name.replace("Lingk. ", "").capitalize()
+    fig.update_layout(legend_title_text="Lingkungan:")
+    return fig
+
+
+def waffle_jenis_poster(d, fs):
+    fig = g.g6_waffle_jenis(d, fs=fs)
+    if fig is not None:
+        fig.update_layout(legend=dict(font=dict(size=fs - 1), entrywidth=0, itemwidth=30))
+    return fig
+
+
+def bar_poster(d, fs):
+    fig = g.g2_bar_kecamatan(d, fs=fs)
+    fig.update_layout(yaxis=dict(title=None, showticklabels=False), margin=dict(l=4, r=4, t=30, b=4),
+                      legend=dict(y=1.0, yanchor="bottom", x=1, xanchor="right"))
+    return fig
+
+
+# ---------------- kalimat pendukung kartu (menambah informasi, tidak mengulang angka besar) ----------------
+def ket_lingkungan(r):
+    return r["lalu_apa"].split(". ")[0].rstrip(".") + "."
+
+
+def ket_kosong(d, r):
+    kos, huni = d[d[g.HUNI] == "Kosong"], d[d[g.HUNI].isin(g.MASIH_DIHUNI)]
+    rk, rh = kos[kos[g.JENIS] == "Rumah"], huni[huni[g.JENIS] == "Rumah"]
+    if kos.empty or rk.empty or rh.empty:
+        return r["pendek"]
+    prk, prh = g.pct(rk[g.FISIK] == "Rusak"), g.pct(rh[g.FISIK] == "Rusak")
+    mirip = ", hampir sama" if abs(prk - prh) < ins.BEDA_TIPIS else ""
+    return (f"Sebabnya, {g.fmt(g.pct(kos[g.JENIS] == 'Ruko'))} bangunan kosong adalah ruko. "
+            f"Pada rumah saja: kosong {g.fmt(prk)} vs dihuni {g.fmt(prh)}{mirip}.")
+
+
+def ket_ruko(r):
+    m = re.search(r"Dari ruko kosong itu,.*", r["apa"])
+    return (r["pendek"] + " " + m.group(0)) if m else r["pendek"]
+
+
 def susun(d):
     k = g.kpi(d)
     daftar = ins.hitung_semua(d)
@@ -60,19 +161,21 @@ def susun(d):
     if utama is None or any(n not in by for n in (3, 4, 6, 7)):
         sys.exit("Insight belum lengkap pada data ini; poster tidak dibuat.")
     FS = 14  # huruf dasar grafik di poster
+    TINGGI_KARTU = 166
 
-    def kartu(r, fig_html, judul_grafik):
+    def kartu(r, ket, fig_html, judul_grafik):
         return (f'<div class="card"><div class="band"></div><div class="cb">'
                 f'<div class="idx">{esc(r["jenis"])}</div><div class="num">{esc(r["angka"])}</div>'
-                f'<div class="jd">{esc(r["judul"])}</div><div class="txt">{esc(r["pendek"])}</div>'
+                f'<div class="jd">{esc(r["judul"])}</div><div class="txt">{esc(ket)}</div>'
                 f'<div class="gt">{judul_grafik}</div>{fig_html}</div></div>')
 
     rek = [r["sekarang_apa"] for r in [utama] + [by[3], by[7], by[4]]]
-    # detail insight utama untuk poster: kalimat pembanding saja (tanpa mengulang angka besar)
+    # detail insight utama: kalimat pembanding saja (tanpa mengulang angka besar), tanpa kurung ganda
     detail_utama = "Padahal " + utama["apa"].split(", padahal ", 1)[-1].split(" Pola")[0]
-    bar = g.g2_bar_kecamatan(d, fs=FS - 1)
-    bar.update_layout(yaxis_title=None, legend=dict(y=1.04, yanchor="bottom", x=1, xanchor="right"), margin=dict(t=28, b=5))
+    detail_utama = re.sub(r"\) \((.+?) kali lipat\)\.", r"), atau \1 kali lipat.", detail_utama)
     hook = utama["pendek"].split(", padahal")[0]
+    strip = b64(BASE / "assets" / "strip.png")
+    maroon = b64(BASE / "assets" / "maroon.jpg")
 
     return f"""<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>Poster A3 - Bangunan Banjarmasin</title>
@@ -83,52 +186,61 @@ def susun(d):
 * {{ box-sizing:border-box; }}
 html, body {{ margin:0; padding:0; background:#ddd; }}
 body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-print-color-adjust:exact; print-color-adjust:exact; }}
-.page {{ width:1123px; height:1587px; background:{PAPER}; padding:34px 38px 26px; margin:0 auto; overflow:hidden; display:flex; flex-direction:column; gap:8px; }}
-.serif {{ font-family:Bitter, Georgia, serif; }}
-.hdr {{ display:grid; grid-template-columns:1.55fr 1fr; height:190px; position:relative; }}
-.hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:13px; background:url(data:image/png;base64,{b64(BASE / 'assets' / 'strip.png')}) repeat-x left center/auto 100%; }}
-.hl {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'maroon.jpg')}) center/cover; color:white; padding:18px 26px 26px; display:flex; flex-direction:column; justify-content:center; }}
+.page {{ width:1123px; height:1587px; background:{PAPER}; padding:32px 38px 24px; margin:0 auto; overflow:hidden;
+         display:flex; flex-direction:column; gap:10px; }}
+.page > * {{ flex:none; }}
+.hdr {{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); height:156px; position:relative; }}
+.hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
+.hl {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 28px 24px; display:flex; flex-direction:column; justify-content:center; }}
 .hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; }}
-.over {{ font-size:13px; letter-spacing:.16em; text-transform:uppercase; color:#F2B7C3; font-weight:700; }}
-.hook {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:31px; line-height:1.14; margin:7px 0 8px; }}
-.sub {{ font-size:17px; color:#F6DCE2; font-weight:600; }}
-.strip {{ height:13px; margin-top:-10px; background:url(data:image/png;base64,{b64(BASE / 'assets' / 'strip.png')}) repeat-x left center/auto 100%; }}
-.band2 {{ display:grid; grid-template-columns:1.05fr 1fr; gap:22px; align-items:center; border-bottom:1px solid {RULE}; padding-bottom:10px; }}
+.over {{ font-size:12.5px; letter-spacing:.16em; text-transform:uppercase; color:#F2B7C3; font-weight:700; }}
+.hook {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:30px; line-height:1.15; margin:6px 0 8px; }}
+.sub {{ font-size:16.5px; color:#F6DCE2; font-weight:600; }}
+.band2 {{ display:grid; grid-template-columns:minmax(0,1fr) 470px; gap:28px; align-items:center; border-bottom:1px solid {RULE}; padding-bottom:12px; }}
 .lab {{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
-.masalah p {{ margin:4px 0 0; font-size:15.5px; line-height:1.4; }}
-.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid {INK}; }}
-.kpi {{ padding:7px 10px 2px; border-right:1px solid {RULE}; }} .kpi:last-child {{ border-right:0; }}
-.kpi .v {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:34px; line-height:1.05; }}
-.kpi .l {{ font-size:13.5px; font-weight:600; }} .kpi .l i {{ display:inline-block; width:9px; height:9px; margin-right:6px; }}
-.main {{ display:grid; grid-template-columns:600px 1fr; gap:14px; height:442px; }}
-.panel {{ background:white; border:1px solid {RULE}; padding:10px 12px; }}
-.ptitle {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:20px; }}
-.pnote {{ font-size:13.5px; color:{MUTED}; margin:2px 0 4px; line-height:1.35; }}
-.uta {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'maroon.jpg')}) center/cover; color:white; padding:14px 18px 10px; display:flex; flex-direction:column; }}
+.masalah p {{ margin:4px 0 0; font-size:15px; line-height:1.42; }}
+.kpis {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:2px solid {INK}; }}
+.kpi {{ padding:8px 10px 2px; border-right:1px solid {RULE}; }} .kpi:last-child {{ border-right:0; }}
+.kpi .v {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:33px; line-height:1.05; }}
+.kpi .l {{ font-size:13.5px; font-weight:600; white-space:nowrap; }} .kpi .l i {{ display:inline-block; width:9px; height:9px; margin-right:6px; }}
+.main {{ display:grid; grid-template-columns:{KIRI}px minmax(0,1fr); gap:{JARAK}px; }}
+.panel {{ background:white; border:1px solid {RULE}; padding:12px 12px 10px; min-width:0; }}
+.ptitle {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:20px; line-height:1.2; }}
+.ptitle.s {{ font-size:17px; }}
+.pnote {{ font-size:13.5px; color:{MUTED}; margin:3px 0 4px; line-height:1.35; }}
+.peta {{ display:grid; grid-template-columns:372px minmax(0,1fr); gap:12px; align-items:center; }}
+.rank {{ border-left:1px solid {RULE}; padding-left:14px; }}
+.rh {{ font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
+.rsub {{ font-size:12.5px; color:{MUTED}; margin:1px 0 8px; }}
+.rk {{ margin-bottom:14px; }}
+.rn {{ display:flex; justify-content:space-between; font-size:14.5px; }}
+.rn span {{ font-family:Bitter, Georgia, serif; font-weight:700; }}
+.rb {{ height:10px; background:#F3ECE6; margin:3px 0 1px; }} .rb i {{ display:block; height:100%; }}
+.rn em {{ font-style:normal; font-weight:400; font-size:12px; color:{MUTED}; margin-left:4px; }}
+.uta {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 18px 14px; display:flex; flex-direction:column; min-width:0; }}
 .uta .lab {{ color:#F2B7C3; }}
-.uta .num {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:66px; line-height:1; margin:6px 0 4px; }}
+.uta .num {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:62px; line-height:1; margin:6px 0 6px; }}
 .uta .jd {{ font-size:19px; font-weight:700; line-height:1.25; }}
-.uta .txt {{ font-size:15px; line-height:1.38; color:#FBE9ED; margin:6px 0 8px; }}
-.uta .fig {{ background:white; padding:4px 4px 0; margin-top:auto; }}
-.uta .gt {{ color:{INK}; font-size:13px; font-weight:700; padding:2px 6px; }}
-.row2 {{ display:grid; grid-template-columns:560px 1fr; gap:14px; height:222px; }}
-.row3 {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; height:340px; }}
-.card {{ background:white; border:1px solid {RULE}; display:flex; flex-direction:column; }}
-.card .band {{ height:11px; background:url(data:image/png;base64,{b64(BASE / 'assets' / 'strip.png')}) repeat-x left center/auto 100%; }}
-.cb {{ padding:8px 12px 4px; display:flex; flex-direction:column; flex:1; }}
+.uta .txt {{ font-size:14.5px; line-height:1.4; color:#FBE9ED; margin:6px 0 10px; }}
+.uta .fig {{ background:white; padding:6px 6px 0; margin-top:auto; }}
+.uta .gt {{ color:{INK}; font-size:13px; font-weight:700; padding:0 4px 2px; margin:0; }}
+.row2 {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:{JARAK}px; }}
+.row3 {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:{JARAK}px; }}
+.card {{ background:white; border:1px solid {RULE}; display:flex; flex-direction:column; min-width:0; }}
+.card .band {{ height:11px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
+.cb {{ padding:10px 12px 6px; display:flex; flex-direction:column; flex:1; }}
 .idx {{ font-size:11.5px; letter-spacing:.13em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
-.num {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:36px; line-height:1.05; margin-top:2px; }}
-.jd {{ font-size:15.5px; font-weight:700; line-height:1.25; }}
-.txt {{ font-size:14.5px; line-height:1.35; margin-top:3px; }}
-.gt {{ font-size:12.5px; color:{MUTED}; font-weight:600; margin-top:auto; padding-top:4px; }}
-.rek {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'maroon.jpg')}) center/cover; color:white; padding:12px 20px; display:grid; grid-template-columns:160px 1fr; gap:14px; align-items:center; }}
-.rek .h {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:24px; line-height:1.1; }}
-.rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; }}
-.rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.32; color:#FBE9ED; }}
-.rek li:before {{ content:counter(n); font-family:Bitter, Georgia, serif; font-weight:700; font-size:22px; color:#F2B7C3; line-height:1; }}
-.foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; }}
-.leg {{ display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; margin-top:2px; }}
-.leg span:before {{ content:""; display:inline-block; width:10px; height:10px; margin-right:5px; background:var(--c); }}
+.num {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:34px; line-height:1.05; margin-top:3px; }}
+.jd {{ font-size:15px; font-weight:700; line-height:1.25; min-height:38px; }}
+.txt {{ font-size:13.5px; line-height:1.38; margin-top:4px; color:#4A3A3A; }}
+.gt {{ font-size:12.5px; color:{MUTED}; font-weight:600; margin-top:auto; padding-top:6px; border-top:1px solid {GRID_LINE}; }}
+.rek {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 22px; display:grid;
+        grid-template-columns:150px minmax(0,1fr); gap:18px; align-items:center; }}
+.rek .h {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:23px; line-height:1.15; }}
+.rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 26px; align-items:start; }}
+.rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14px; line-height:1.33; color:#FBE9ED; }}
+.rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
+.foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
 @media print {{ html, body {{ background:none; }} .page {{ margin:0; }} }}
 </style></head><body><div class="page">
 
@@ -143,7 +255,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="kpis">
     <div class="kpi"><div class="v">{k['n']}</div><div class="l"><i style="background:{CRIMSON}"></i>bangunan</div></div>
     <div class="kpi"><div class="v">{g.fmt(k['rusak'])}</div><div class="l"><i style="background:{g.C_KONDISI['Rusak']}"></i>rusak</div></div>
-    <div class="kpi"><div class="v">{g.fmt(k['rd'])}</div><div class="l"><i style="background:{MAROON}"></i>rusak & dihuni</div></div>
+    <div class="kpi"><div class="v">{g.fmt(k['rd'])}</div><div class="l"><i style="background:{MAROON}"></i>rusak &amp; dihuni</div></div>
     <div class="kpi"><div class="v">{g.fmt(k['kayu'])}</div><div class="l"><i style="background:{g.C_KAYU}"></i>dinding kayu</div></div>
   </div>
 </div>
@@ -152,7 +264,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="panel">
     <div class="ptitle">Di mana bangunan rusak masih ditempati?</div>
     <div class="pnote">{esc(by[3]['pendek'])} Zona kecamatan perkiraan, bukan batas resmi.</div>
-    {plot(g.g3_peta(d, 'rd', 'Rusak dan masih dihuni', fs=FS + 1, colorbar=False), 574, 338)}
+    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}</div>
   </div>
   <div class="uta">
     <div class="lab">Insight utama</div>
@@ -160,21 +272,21 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
     <div class="jd">{esc(utama['judul'])}</div>
     <div class="txt">{esc(detail_utama)}</div>
     <div class="fig"><div class="gt">% rusak menurut bahan dinding (luas lingkaran = % rusak)</div>
-      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), 392, 182)}</div>
+      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 176)}</div>
   </div>
 </div>
 
 <div class="row2">
-  <div class="panel"><div class="ptitle" style="font-size:17px">Komposisi kondisi fisik per kecamatan</div>
-    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), 534, 178)}</div>
-  <div class="panel"><div class="ptitle" style="font-size:17px">Bangunan kosong dan rusak per kecamatan</div>
-    {plot(bar, 440, 178)}</div>
+  <div class="panel"><div class="ptitle s">Komposisi kondisi fisik per kecamatan</div>
+    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), KOL2, 180)}</div>
+  <div class="panel"><div class="ptitle s">Bangunan kosong dan rusak per kecamatan</div>
+    {plot(bar_poster(d, FS - 1), KOL2, 180)}</div>
 </div>
 
 <div class="row3">
-  {kartu(by[7], plot(g.g7_garis(d, fs=FS - 2, ringkas=True), 316, 160), "Lingkungan sekitar menurut kondisi bangunan")}
-  {kartu(by[4], plot(g.g4_donat(d, fs=FS - 2), 316, 160), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
-  {kartu(by[6], plot(g.g6_waffle_jenis(d, fs=FS - 2), 316, 160), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
+  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 2), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan")}
+  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 2), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
+  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 2), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
 </div>
 
 <div class="rek"><div class="h">Dampak &amp;<br>Rekomendasi</div><ol>
@@ -187,6 +299,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div style="text-align:right;white-space:nowrap">{esc(IDENTITAS)}</div>
 </div>
 </div></body></html>"""
+
 
 
 def main():
@@ -211,9 +324,20 @@ def main():
         pg = b.new_page(viewport={"width": 1123, "height": 1587}, device_scale_factor=3)
         pg.goto(html_file.resolve().as_uri())
         pg.wait_for_timeout(1500)
-        luber = pg.evaluate("(() => {const e=document.querySelector('.page'); return e.scrollHeight - e.clientHeight;})()")
-        if luber > 0:
-            print(f"PERINGATAN: isi poster melebihi A3 sebanyak {luber}px")
+        # cek isi yang meluber: tinggi halaman, dan elemen yang keluar dari kotaknya
+        luber = pg.evaluate("""(() => {
+            const e = document.querySelector('.page'); const out = [];
+            if (e.scrollHeight > e.clientHeight) out.push('halaman ' + (e.scrollHeight - e.clientHeight) + 'px');
+            for (const el of document.querySelectorAll('.panel, .card, .uta, .rek, .cb')) {
+                if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+                    out.push(el.className + ' ' + (el.scrollWidth - el.clientWidth) + 'x' + (el.scrollHeight - el.clientHeight));
+            }
+            const p = e.getBoundingClientRect();
+            for (const el of e.children) { const r = el.getBoundingClientRect();
+                if (r.right > p.right - 37 || r.bottom > p.bottom - 23) out.push('keluar margin: ' + el.className); }
+            return out; })()""")
+        for x in luber:
+            print("PERINGATAN: isi meluber ->", x)
         pg.pdf(path=str(OUT / "poster.pdf"), width="297mm", height="420mm", print_background=True,
                margin=dict(top="0", right="0", bottom="0", left="0"))
         pg.locator(".page").screenshot(path=str(OUT / "poster.png"))
