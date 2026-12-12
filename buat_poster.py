@@ -148,6 +148,58 @@ def ket_kosong(d, r):
             f"Pada rumah saja: kosong {g.fmt(prk)} vs dihuni {g.fmt(prh)}{mirip}.")
 
 
+# ---------------- ilustrasi rumah Banjar (Bubungan Tinggi), tampak depan ----------------
+def rumah_banjar(w, badan, atap="#3B2622", gelap="#2A1418", hias="#F5EEE4", garis=None, air=False):
+    """SVG rumah Banjar Bubungan Tinggi: rumah panggung, atap tengah sangat curam, dua anjung, tangga di depan.
+    Isi warna (badan = dinding) dipakai untuk data; garis=warna -> versi garis saja (tanpa isi) untuk hiasan."""
+    if garis:
+        f = dict(badan="none", atap="none", gelap="none", hias="none")
+        s = f'stroke="{garis}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"'
+    else:
+        f = dict(badan=badan, atap=atap, gelap=gelap, hias=hias)
+        s = 'stroke="none"'
+    tiang = "".join(f'<rect x="{x}" y="80" width="3" height="16" fill="{f["gelap"]}" {s}/>' for x in (12, 28, 44, 73, 89, 105))
+    anak = "".join(f'<line x1="{51 - i}" y1="{84 + i * 3.4}" x2="{69 + i}" y2="{84 + i * 3.4}" stroke="{garis or gelap}" stroke-width="1.4"/>'
+                   for i in range(4))
+    gelombang = (f'<path d="M0 99 q7.5 -3 15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0" fill="none" '
+                 f'stroke="{garis or "#6E9CB8"}" stroke-width="1.6"/>') if air else ""
+    tinggi = 104 if air else 100
+    return (f'<svg viewBox="0 -6 120 {tinggi + 6}" width="{w}" height="{w * (tinggi + 6) / 120:.0f}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+            f'{tiang}'
+            f'<rect x="6" y="76" width="108" height="5" fill="{f["gelap"]}" {s}/>'                         # lantai panggung
+            f'<rect x="10" y="60" width="26" height="16" fill="{f["badan"]}" {s}/>'                       # anjung kiri
+            f'<rect x="84" y="60" width="26" height="16" fill="{f["badan"]}" {s}/>'                       # anjung kanan
+            f'<polygon points="5,61 41,61 23,45" fill="{f["atap"]}" {s}/>'
+            f'<polygon points="79,61 115,61 97,45" fill="{f["atap"]}" {s}/>'
+            f'<polygon points="30,53 90,53 60,2" fill="{f["atap"]}" {s}/>'                               # bubungan tinggi
+            f'<polygon points="45,45 75,45 60,17" fill="none" stroke="{garis or hias}" stroke-width="1.3" opacity=".8"/>'  # tawing layar
+            f'<line x1="60" y1="2" x2="53" y2="-5" stroke="{garis or atap}" stroke-width="2"/>'           # hiasan puncak (jamang)
+            f'<line x1="60" y1="2" x2="67" y2="-5" stroke="{garis or atap}" stroke-width="2"/>'
+            f'<rect x="34" y="56" width="52" height="20" fill="{f["badan"]}" {s}/>'                       # badan rumah
+            f'<polygon points="26,59 94,59 87,49 33,49" fill="{f["atap"]}" {s}/>'                         # atap sindang langit
+            f'<line x1="33" y1="49" x2="87" y2="49" stroke="{garis or hias}" stroke-width="1" opacity=".55"/>'
+            f'<rect x="54" y="62" width="12" height="14" fill="{f["gelap"]}" {s}/>'                       # pintu
+            f'<rect x="40" y="63" width="7" height="8" fill="{f["gelap"]}" {s}/><rect x="73" y="63" width="7" height="8" fill="{f["gelap"]}" {s}/>'
+            f'<rect x="19" y="64" width="8" height="7" fill="{f["gelap"]}" {s}/><rect x="93" y="64" width="8" height="7" fill="{f["gelap"]}" {s}/>'
+            f'<polygon points="54,81 66,81 71,96 49,96" fill="{f["badan"]}" {s} opacity=".9"/>{anak}'    # tangga
+            f'{gelombang}</svg>')
+
+
+def piktogram_kayu(d):
+    """Dari setiap 4 bangunan rusak yang masih dihuni, berapa yang berdinding kayu/papan (dibulatkan ke 1/4)."""
+    b = d[d[g.BAHAN].isin([g.KAYU, g.BATA])]
+    rd = b[(b[g.FISIK] == "Rusak") & b[g.HUNI].isin(g.MASIH_DIHUNI)]
+    if rd.empty:
+        return ""
+    n_kayu = int((rd[g.BAHAN] == g.KAYU).sum())
+    on = round(n_kayu / len(rd) * 4)
+    rumah = "".join(rumah_banjar(74, g.C_KAYU if i < on else g.C_BATA) for i in range(4))
+    return (f'<div class="pikto"><div class="pt">Dari setiap 4 bangunan rusak yang masih dihuni</div>'
+            f'<div class="rumah4">{rumah}</div>'
+            f'<div class="pl"><span style="--c:{g.C_KAYU}">kayu/papan ({n_kayu})</span>'
+            f'<span style="--c:{g.C_BATA}">batu bata ({len(rd) - n_kayu})</span></div></div>')
+
+
 def ket_ruko(r):
     m = re.search(r"Dari ruko kosong itu,.*", r["apa"])
     return (r["pendek"] + " " + m.group(0)) if m else r["pendek"]
@@ -161,7 +213,7 @@ def susun(d):
     if utama is None or any(n not in by for n in (3, 4, 6, 7)):
         sys.exit("Insight belum lengkap pada data ini; poster tidak dibuat.")
     FS = 14  # huruf dasar grafik di poster
-    TINGGI_KARTU = 166
+    TINGGI_KARTU = 158
 
     def kartu(r, ket, fig_html, judul_grafik):
         return (f'<div class="card"><div class="band"></div><div class="cb">'
@@ -192,7 +244,12 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .hdr {{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); height:156px; position:relative; }}
 .hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
 .hl {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 28px 24px; display:flex; flex-direction:column; justify-content:center; }}
-.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; }}
+.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; padding:10px 14px 20px; }}
+.pikto {{ background:rgba(245,238,228,.96); padding:7px 14px 6px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
+.pt {{ font-size:12.5px; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
+.rumah4 {{ display:flex; gap:4px; justify-content:center; margin:3px 0 1px; }}
+.pl {{ display:flex; gap:16px; justify-content:center; font-size:12px; font-weight:600; color:{INK}; }}
+.pl span:before {{ content:""; display:inline-block; width:9px; height:9px; margin-right:5px; background:var(--c); }}
 .over {{ font-size:12.5px; letter-spacing:.16em; text-transform:uppercase; color:#F2B7C3; font-weight:700; }}
 .hook {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:30px; line-height:1.15; margin:6px 0 8px; }}
 .sub {{ font-size:16.5px; color:#F6DCE2; font-weight:600; }}
@@ -234,10 +291,11 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .jd {{ font-size:15px; font-weight:700; line-height:1.25; min-height:38px; }}
 .txt {{ font-size:13.5px; line-height:1.38; margin-top:4px; color:#4A3A3A; }}
 .gt {{ font-size:12.5px; color:{MUTED}; font-weight:600; margin-top:auto; padding-top:6px; border-top:1px solid {GRID_LINE}; }}
-.rek {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 22px; display:grid;
-        grid-template-columns:150px minmax(0,1fr); gap:18px; align-items:center; }}
-.rek .h {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:23px; line-height:1.15; }}
-.rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 26px; align-items:start; }}
+.rek {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:12px 22px; display:grid;
+        grid-template-columns:196px minmax(0,1fr); gap:16px; align-items:center; }}
+.rek .h {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; line-height:1.15; display:flex; align-items:center; gap:10px; }}
+.rek .h svg {{ flex:none; display:block; }}
+.rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 22px; align-items:start; }}
 .rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
@@ -248,7 +306,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
   <div class="hook">{esc(hook)}.</div>
   <div class="sub">Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</div>
-</div><div class="hr"></div></div>
+</div><div class="hr">{piktogram_kayu(d)}</div></div>
 
 <div class="band2">
   <div class="masalah"><div class="lab">Masalah</div><p>{esc(MASALAH)}</p></div>
@@ -272,7 +330,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
     <div class="jd">{esc(utama['judul'])}</div>
     <div class="txt">{esc(detail_utama)}</div>
     <div class="fig"><div class="gt">% rusak menurut bahan dinding (luas lingkaran = % rusak)</div>
-      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 176)}</div>
+      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 166)}</div>
   </div>
 </div>
 
@@ -289,7 +347,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 2), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
 </div>
 
-<div class="rek"><div class="h">Dampak &amp;<br>Rekomendasi</div><ol>
+<div class="rek"><div class="h">{rumah_banjar(58, None, garis="#F2B7C3", air=True)}<span>Dampak &amp;<br>Rekomendasi</span></div><ol>
   {''.join(f'<li><span>{esc(t)}</span></li>' for t in rek)}
 </ol></div>
 
