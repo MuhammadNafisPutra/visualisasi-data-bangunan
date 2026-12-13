@@ -29,9 +29,8 @@ PAPER, RULE, CRIMSON, MAROON, INK, MUTED = "#F5EEE4", "#DCCFC2", "#A31239", "#6B
 GRID_LINE = "#EFE7DF"
 
 # Sumber fakta di luar data survei (ditampilkan di poster). Jangan menambah klaim tanpa sumber.
-MASALAH = ("Banjarmasin mencatat 135 titik kebakaran permukiman pada 2024. Menurut Kepala DPKP Kota Banjarmasin, "
-           "permukiman padat dan rumah berkonstruksi kayu membuat api cepat membesar (ANTARA, 2 Januari 2025). "
-           "Analisis ini memetakan bangunan rusak yang masih ditempati di lima kecamatan.")
+MASALAH = ("Pada 2024 Banjarmasin mencatat <b>135 titik kebakaran permukiman</b>. Menurut Kepala DPKP Kota Banjarmasin, "
+           "permukiman padat dan rumah berkonstruksi kayu membuat api cepat membesar (ANTARA, 2 Januari 2025).")  # HTML
 LABEL_ATAS = "Survei lapangan"
 IDENTITAS = "Muhammad Nafis Putra · 2410817210021 · Visualisasi Data 2026"
 
@@ -193,11 +192,37 @@ def piktogram_kayu(d):
         return ""
     n_kayu = int((rd[g.BAHAN] == g.KAYU).sum())
     on = round(n_kayu / len(rd) * 4)
-    rumah = "".join(rumah_banjar(74, g.C_KAYU if i < on else g.C_BATA) for i in range(4))
-    return (f'<div class="pikto"><div class="pt">Dari setiap 4 bangunan rusak yang masih dihuni</div>'
+    rumah = "".join(rumah_banjar(60, g.C_KAYU if i < on else g.C_BATA) for i in range(4))
+    return (f'<div class="pikto"><div class="pt">Dari setiap 4 bangunan rusak<br>yang masih dihuni</div>'
             f'<div class="rumah4">{rumah}</div>'
             f'<div class="pl"><span style="--c:{g.C_KAYU}">kayu/papan ({n_kayu})</span>'
             f'<span style="--c:{g.C_BATA}">batu bata ({len(rd) - n_kayu})</span></div></div>')
+
+
+def sorot_hook(hook):
+    """Judul dengan bagian kunci diberi warna (angka dan bahan), teks tetap dari insight."""
+    t = esc(hook)
+    t = re.sub(r"(\d+ dari \d+)", r"<em>\1</em>", t, count=1)
+    return t.replace("kayu/papan", "<em>kayu/papan</em>", 1)
+
+
+def ket_komposisi(d):
+    per = {g.short(k): g.pct(d.loc[d[g.KEC] == k, g.FISIK] == "Baik") for k in g.kecamatan(d)}
+    if len(per) < 2:
+        return ""
+    hi, lo = max(per, key=per.get), min(per, key=per.get)
+    return f"Bangunan baik terbanyak di <b>{esc(hi)} ({g.fmt(per[hi])})</b>, paling sedikit di <b>{esc(lo)} ({g.fmt(per[lo])})</b>."
+
+
+def ket_bar(d):
+    kos = [g.pct(d.loc[d[g.KEC] == k, g.HUNI] == "Kosong") for k in g.kecamatan(d)]
+    rus = [g.pct(d.loc[d[g.KEC] == k, g.FISIK] == "Rusak") for k in g.kecamatan(d)]
+    if len(kos) < 2:
+        return ""
+    rentang = lambda v: f"{min(v):.0f}–{max(v):.0f}%"
+    if max(kos) - min(kos) < ins.BEDA_TIPIS <= max(rus) - min(rus):
+        return f"Bangunan kosong hampir sama di semua kecamatan (<b>{rentang(kos)}</b>); yang rusak lebih bervariasi (<b>{rentang(rus)}</b>)."
+    return f"Bangunan kosong berkisar <b>{rentang(kos)}</b>; yang rusak <b>{rentang(rus)}</b> per kecamatan."
 
 
 def ket_ruko(r):
@@ -213,7 +238,7 @@ def susun(d):
     if utama is None or any(n not in by for n in (3, 4, 6, 7)):
         sys.exit("Insight belum lengkap pada data ini; poster tidak dibuat.")
     FS = 14  # huruf dasar grafik di poster
-    TINGGI_KARTU = 158
+    TINGGI_KARTU = 150
 
     def kartu(r, ket, fig_html, judul_grafik):
         return (f'<div class="card"><div class="band"></div><div class="cb">'
@@ -239,23 +264,24 @@ def susun(d):
 html, body {{ margin:0; padding:0; background:#ddd; }}
 body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-print-color-adjust:exact; print-color-adjust:exact; }}
 .page {{ width:1123px; height:1587px; background:{PAPER}; padding:32px 38px 24px; margin:0 auto; overflow:hidden;
-         display:flex; flex-direction:column; gap:10px; }}
+         display:flex; flex-direction:column; gap:8px; }}
 .page > * {{ flex:none; }}
-.hdr {{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); height:156px; position:relative; }}
+.hdr {{ display:grid; grid-template-columns:minmax(0,1fr) 300px; min-height:170px; position:relative; }}
 .hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
-.hl {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 28px 24px; display:flex; flex-direction:column; justify-content:center; }}
-.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; padding:10px 14px 20px; }}
-.pikto {{ background:rgba(245,238,228,.96); padding:7px 14px 6px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
-.pt {{ font-size:12.5px; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
+.hl {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:16px 30px 26px; display:flex; flex-direction:column; justify-content:center; }}
+.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; padding:12px 12px 22px; }}
+.pikto {{ background:rgba(245,238,228,.96); padding:9px 12px 8px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
+.pt {{ font-size:13.5px; line-height:1.2; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
 .rumah4 {{ display:flex; gap:4px; justify-content:center; margin:3px 0 1px; }}
-.pl {{ display:flex; gap:16px; justify-content:center; font-size:12px; font-weight:600; color:{INK}; }}
+.pl {{ display:flex; gap:14px; justify-content:center; font-size:13px; font-weight:600; color:{INK}; }}
 .pl span:before {{ content:""; display:inline-block; width:9px; height:9px; margin-right:5px; background:var(--c); }}
-.over {{ font-size:12.5px; letter-spacing:.16em; text-transform:uppercase; color:#F2B7C3; font-weight:700; }}
-.hook {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:30px; line-height:1.15; margin:6px 0 8px; }}
-.sub {{ font-size:16.5px; color:#F6DCE2; font-weight:600; }}
+.over {{ font-size:13px; letter-spacing:.16em; text-transform:uppercase; color:#F2B7C3; font-weight:700; }}
+.hook {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:35px; line-height:1.12; margin:8px 0 10px; letter-spacing:-.01em; }}
+.hook em {{ font-style:normal; color:#F6C58F; }}
+.sub {{ font-size:17px; color:#F6DCE2; font-weight:600; }}
 .band2 {{ display:grid; grid-template-columns:minmax(0,1fr) 470px; gap:28px; align-items:center; border-bottom:1px solid {RULE}; padding-bottom:12px; }}
 .lab {{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
-.masalah p {{ margin:4px 0 0; font-size:15px; line-height:1.42; }}
+.masalah p {{ margin:4px 0 0; font-size:16px; line-height:1.42; }} .masalah b {{ color:{CRIMSON}; }}
 .kpis {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:2px solid {INK}; }}
 .kpi {{ padding:8px 10px 2px; border-right:1px solid {RULE}; }} .kpi:last-child {{ border-right:0; }}
 .kpi .v {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:33px; line-height:1.05; }}
@@ -263,8 +289,9 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .main {{ display:grid; grid-template-columns:{KIRI}px minmax(0,1fr); gap:{JARAK}px; }}
 .panel {{ background:white; border:1px solid {RULE}; padding:12px 12px 10px; min-width:0; }}
 .ptitle {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:20px; line-height:1.2; }}
-.ptitle.s {{ font-size:17px; }}
-.pnote {{ font-size:13.5px; color:{MUTED}; margin:3px 0 4px; line-height:1.35; }}
+.ptitle.s {{ font-size:18px; }}
+.take {{ font-size:14px; font-weight:600; color:{INK}; margin:2px 0 0; line-height:1.3; }} .take b {{ color:{CRIMSON}; }}
+.pnote {{ font-size:14px; color:{MUTED}; margin:3px 0 4px; line-height:1.35; }}
 .peta {{ display:grid; grid-template-columns:372px minmax(0,1fr); gap:12px; align-items:center; }}
 .rank {{ border-left:1px solid {RULE}; padding-left:14px; }}
 .rh {{ font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
@@ -289,14 +316,14 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .idx {{ font-size:11.5px; letter-spacing:.13em; text-transform:uppercase; font-weight:700; color:{CRIMSON}; }}
 .num {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:34px; line-height:1.05; margin-top:3px; }}
 .jd {{ font-size:15px; font-weight:700; line-height:1.25; min-height:38px; }}
-.txt {{ font-size:13.5px; line-height:1.38; margin-top:4px; color:#4A3A3A; }}
-.gt {{ font-size:12.5px; color:{MUTED}; font-weight:600; margin-top:auto; padding-top:6px; border-top:1px solid {GRID_LINE}; }}
-.rek {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:12px 22px; display:grid;
+.txt {{ font-size:14.5px; line-height:1.36; margin-top:4px; color:#4A3A3A; }}
+.gt {{ font-size:13px; color:{MUTED}; font-weight:600; margin-top:auto; padding-top:6px; border-top:1px solid {GRID_LINE}; }}
+.rek {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:10px 22px; display:grid;
         grid-template-columns:196px minmax(0,1fr); gap:16px; align-items:center; }}
 .rek .h {{ font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; line-height:1.15; display:flex; align-items:center; gap:10px; }}
 .rek .h svg {{ flex:none; display:block; }}
 .rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 22px; align-items:start; }}
-.rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14px; line-height:1.33; color:#FBE9ED; }}
+.rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
 @media print {{ html, body {{ background:none; }} .page {{ margin:0; }} }}
@@ -304,12 +331,12 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 
 <div class="hdr"><div class="hl">
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
-  <div class="hook">{esc(hook)}.</div>
+  <div class="hook">{sorot_hook(hook)}.</div>
   <div class="sub">Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</div>
 </div><div class="hr">{piktogram_kayu(d)}</div></div>
 
 <div class="band2">
-  <div class="masalah"><div class="lab">Masalah</div><p>{esc(MASALAH)}</p></div>
+  <div class="masalah"><div class="lab">Masalah</div><p>{MASALAH}</p></div>
   <div class="kpis">
     <div class="kpi"><div class="v">{k['n']}</div><div class="l"><i style="background:{CRIMSON}"></i>bangunan</div></div>
     <div class="kpi"><div class="v">{g.fmt(k['rusak'])}</div><div class="l"><i style="background:{g.C_KONDISI['Rusak']}"></i>rusak</div></div>
@@ -330,21 +357,21 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
     <div class="jd">{esc(utama['judul'])}</div>
     <div class="txt">{esc(detail_utama)}</div>
     <div class="fig"><div class="gt">% rusak menurut bahan dinding (luas lingkaran = % rusak)</div>
-      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 166)}</div>
+      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 156)}</div>
   </div>
 </div>
 
 <div class="row2">
-  <div class="panel"><div class="ptitle s">Komposisi kondisi fisik per kecamatan</div>
-    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), KOL2, 180)}</div>
-  <div class="panel"><div class="ptitle s">Bangunan kosong dan rusak per kecamatan</div>
-    {plot(bar_poster(d, FS - 1), KOL2, 180)}</div>
+  <div class="panel"><div class="ptitle s">Komposisi kondisi fisik per kecamatan</div><div class="take">{ket_komposisi(d)}</div>
+    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), KOL2, 160)}</div>
+  <div class="panel"><div class="ptitle s">Bangunan kosong dan rusak per kecamatan</div><div class="take">{ket_bar(d)}</div>
+    {plot(bar_poster(d, FS - 1), KOL2, 160)}</div>
 </div>
 
 <div class="row3">
-  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 2), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan")}
-  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 2), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
-  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 2), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
+  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan")}
+  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
+  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
 </div>
 
 <div class="rek"><div class="h">{rumah_banjar(58, None, garis="#F2B7C3", air=True)}<span>Dampak &amp;<br>Rekomendasi</span></div><ol>
@@ -352,8 +379,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 </ol></div>
 
 <div class="foot">
-  <div>Sumber: {g.sumber_teks(d)}, n = {k['n']} bangunan. Indikasi awal, bukan bukti sebab-akibat.
-    Persen peta = bangunan rusak yang masih dihuni ÷ semua bangunan di kecamatan. ⚠ = n &lt; {ins.N_KECIL}.</div>
+  <div>Sumber: {g.sumber_teks(d)}, n = {k['n']} bangunan. Indikasi awal, bukan bukti sebab-akibat. ⚠ = n &lt; {ins.N_KECIL}.</div>
   <div style="text-align:right;white-space:nowrap">{esc(IDENTITAS)}</div>
 </div>
 </div></body></html>"""
@@ -386,7 +412,7 @@ def main():
         luber = pg.evaluate("""(() => {
             const e = document.querySelector('.page'); const out = [];
             if (e.scrollHeight > e.clientHeight) out.push('halaman ' + (e.scrollHeight - e.clientHeight) + 'px');
-            for (const el of document.querySelectorAll('.panel, .card, .uta, .rek, .cb')) {
+            for (const el of document.querySelectorAll('.hdr, .hl, .hr, .panel, .card, .uta, .rek, .cb')) {
                 if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
                     out.push(el.className + ' ' + (el.scrollWidth - el.clientWidth) + 'x' + (el.scrollHeight - el.clientHeight));
             }
