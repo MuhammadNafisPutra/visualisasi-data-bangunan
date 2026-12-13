@@ -115,15 +115,16 @@ def insight_rusak_dihuni(d):
 
     if len(per) >= 2:
         a, b, z = per.index[0], per.index[1], per.index[-1]
-        selisih = per.loc[a, "rd"] - per.loc[b, "rd"]
+        # selisih dihitung dari angka yang ditampilkan (1 desimal) agar pembaca bisa mencocokkannya sendiri
+        selisih = round(per.loc[a, "rd"], 1) - round(per.loc[b, "rd"], 1)
         if selisih < BEDA_TIPIS:
-            banding = (f"Tertinggi di {short(a)} ({p0(per.loc[a, 'rd'])}) dan {short(b)} ({p0(per.loc[b, 'rd'])}), "
+            banding = (f"Tertinggi di {short(a)} ({x1(per.loc[a, 'rd'])}%) dan {short(b)} ({x1(per.loc[b, 'rd'])}%), "
                        f"selisihnya hanya {x1(selisih)} poin.")
             target = f"{short(a)} dan {short(b)}"
         else:
             banding = f"Tertinggi di {short(a)} ({p0(per.loc[a, 'rd'])}), {x1(selisih)} poin di atas {short(b)}."
             target = short(a)
-        banding += f" Terendah di {short(z)} ({p0(per.loc[z, 'rd'])})."
+        banding += f" Terendah di {short(z)} ({x1(per.loc[z, 'rd'])}%)."
         warn = _peringatan(*[(short(k), int(per.loc[k, "n"])) for k in per.index])
         pendek = f"Tertinggi di {target}, terendah di {short(z)}."
     else:
