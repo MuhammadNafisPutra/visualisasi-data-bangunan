@@ -190,6 +190,40 @@ def bekantan(nama, tinggi):
     return (f'<img src="data:image/png;base64,{b64(BASE / "assets" / "bekantan" / f"{nama}.png")}" '
             f'style="height:{tinggi}px;width:auto;display:block" alt="">')
 
+# --- Hiasan tepi kiri-kanan: sungai dan ikon khas Banjarmasin (garis tipis, bukan data) ---
+IKON_BANJAR = {   # kotak 30 x 30, garis saja
+    "rumah": "M4 17 L15 3 L26 17 M8 13 V22 H22 V13 M2 22 H28 M6 22 V27 M15 22 V27 M24 22 V27 M13 22 V17 H17 V22",
+    "jukung": "M2 21 Q15 28 28 21 M4 21 H26 M10 13 L15 9 L20 13 Z M13 13 V21 M17 13 V21 M21 19 L27 10 "
+              "M5 19 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0",
+    "menara": "M11 28 V13 H19 V28 M11 17 H19 M11 21 H19 M11 25 H19 M8 13 L15 2 L22 13 M14 28 V25 H16 V28",
+    "masjid": "M5 28 V19 H21 V28 M5 19 Q13 6 21 19 M13 9 V6 M25 28 V9 M23.5 9 H26.5 M25 9 L25 5 M9 28 V23 H12 V28 M14 28 V23 H17 V28",
+    "kelotok": "M2 21 H28 L25 26 H5 Z M8 21 V14 H20 V21 M6 14 H22 M11 17 H13 M15 17 H17 M24 21 V16",
+    "sasirangan": "M15 3 L25 15 L15 27 L5 15 Z M15 9 L20 15 L15 21 L10 15 Z M5 15 H2 M25 15 H28",
+}
+
+
+def pinggir(sisi):
+    """Satu kolom hiasan di tepi kiri/kanan: garis sungai berkelok dengan ikon Banjarmasin di sepanjangnya."""
+    tinggi, lebar, uk = 1587, 38, 24
+    cx = 23 if sisi == "kiri" else lebar - 23   # ikon 11-35 px dari tepi kertas: aman dari batas cetak printer
+    urutan = list(IKON_BANJAR)
+    if sisi == "kanan":
+        urutan = urutan[3:] + urutan[:3]          # urutan digeser agar kiri dan kanan tidak kembar
+    ys = list(range(70, tinggi - 60, 104))
+    # sungai: kelok halus dari atas ke bawah, putus di belakang tiap ikon
+    sungai = []
+    for i in range(len(ys) - 1):
+        a, b = ys[i] + uk / 2 + 8, ys[i + 1] - uk / 2 - 8
+        m, arah = (a + b) / 2, (6 if i % 2 else -6)
+        sungai.append(f'<path d="M{cx} {a:.0f} Q{cx + arah} {(a + m) / 2:.0f} {cx} {m:.0f} T{cx} {b:.0f}"/>')
+    ikon = "".join(
+        f'<g transform="translate({cx - uk / 2:.1f},{y - uk / 2:.1f}) scale({uk / 30:.3f})"><path d="{IKON_BANJAR[urutan[i % len(urutan)]]}"/></g>'
+        for i, y in enumerate(ys))
+    return (f'<svg class="pinggir {sisi}" width="{lebar}" height="{tinggi}" viewBox="0 0 {lebar} {tinggi}" '
+            f'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+            f'<g fill="none" stroke="#6E9CB8" stroke-width="1.4" stroke-linecap="round" opacity=".55">{"".join(sungai)}</g>'
+            f'<g fill="none" stroke="{MAROON}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity=".5">{ikon}</g></svg>')
+
 def piktogram_kayu(d):
     """Dari setiap 4 bangunan rusak yang masih dihuni, berapa yang berdinding kayu/papan (dibulatkan ke 1/4)."""
     b = d[d[g.BAHAN].isin([g.KAYU, g.BATA])]
@@ -269,7 +303,7 @@ def susun(d):
 * {{ box-sizing:border-box; }}
 html, body {{ margin:0; padding:0; background:#ddd; }}
 body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-print-color-adjust:exact; print-color-adjust:exact; }}
-.page {{ width:1123px; height:1587px; background:{PAPER}; padding:32px 38px 24px; margin:0 auto; overflow:hidden;
+.page {{ position:relative; width:1123px; height:1587px; background:{PAPER}; padding:32px 38px 24px; margin:0 auto; overflow:hidden;
          display:flex; flex-direction:column; gap:8px; }}
 .page > * {{ flex:none; }}
 .hdr {{ display:grid; grid-template-columns:minmax(0,1fr) 300px; min-height:170px; position:relative; }}
@@ -334,9 +368,11 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .bek {{ position:absolute; pointer-events:none; line-height:0; }}
 .bek-judul {{ right:6px; bottom:4px; }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
 .ada-bek .num, .ada-bek .jd {{ padding-right:60px; }} .peta {{ position:relative; }}
+.pinggir {{ position:absolute; top:0; pointer-events:none; }} .pinggir.kiri {{ left:0; }} .pinggir.kanan {{ right:0; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
 @media print {{ html, body {{ background:none; }} .page {{ margin:0; }} }}
 </style></head><body><div class="page">
+{pinggir("kiri")}{pinggir("kanan")}
 
 <div class="hdr"><div class="hl">
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
@@ -430,7 +466,8 @@ def main():
                     out.push(el.className + ' ' + (el.scrollWidth - el.clientWidth) + 'x' + (el.scrollHeight - el.clientHeight));
             }
             const p = e.getBoundingClientRect();
-            for (const el of e.children) { const r = el.getBoundingClientRect();
+            for (const el of e.children) { if (el.classList.contains('pinggir')) continue;   // hiasan tepi memang di margin
+                const r = el.getBoundingClientRect();
                 if (r.right > p.right - 37 || r.bottom > p.bottom - 23) out.push('keluar margin: ' + el.className); }
             return out; })()""")
         for x in luber:
