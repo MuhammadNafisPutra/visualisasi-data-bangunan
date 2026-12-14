@@ -184,6 +184,12 @@ def rumah_banjar(w, badan, atap="#3B2622", gelap="#2A1418", hias="#F5EEE4", gari
             f'{gelombang}</svg>')
 
 
+def bekantan(nama, tinggi):
+    """Ilustrasi bekantan (Nasalis larvatus), maskot Kalimantan Selatan. Gambar dibuat dengan Figma AI,
+    latarnya dibuang (assets/bekantan/*.png). Hiasan saja, bukan data."""
+    return (f'<img src="data:image/png;base64,{b64(BASE / "assets" / "bekantan" / f"{nama}.png")}" '
+            f'style="height:{tinggi}px;width:auto;display:block" alt="">')
+
 def piktogram_kayu(d):
     """Dari setiap 4 bangunan rusak yang masih dihuni, berapa yang berdinding kayu/papan (dibulatkan ke 1/4)."""
     b = d[d[g.BAHAN].isin([g.KAYU, g.BATA])]
@@ -240,8 +246,8 @@ def susun(d):
     FS = 14  # huruf dasar grafik di poster
     TINGGI_KARTU = 150
 
-    def kartu(r, ket, fig_html, judul_grafik):
-        return (f'<div class="card"><div class="band"></div><div class="cb">'
+    def kartu(r, ket, fig_html, judul_grafik, hias=""):
+        return (f'<div class="card{" ada-bek" if hias else ""}"><div class="band"></div>{hias}<div class="cb">'
                 f'<div class="idx">{esc(r["jenis"])}</div><div class="num">{esc(r["angka"])}</div>'
                 f'<div class="jd">{esc(r["judul"])}</div><div class="txt">{esc(ket)}</div>'
                 f'<div class="gt">{judul_grafik}</div>{fig_html}</div></div>')
@@ -268,7 +274,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .page > * {{ flex:none; }}
 .hdr {{ display:grid; grid-template-columns:minmax(0,1fr) 300px; min-height:170px; position:relative; }}
 .hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
-.hl {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:16px 30px 26px; display:flex; flex-direction:column; justify-content:center; }}
+.hl {{ position:relative; background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:16px 30px 26px; display:flex; flex-direction:column; justify-content:center; }}
 .hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; padding:12px 12px 22px; }}
 .pikto {{ background:rgba(245,238,228,.96); padding:9px 12px 8px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
 .pt {{ font-size:13.5px; line-height:1.2; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
@@ -325,6 +331,9 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .rek ol {{ list-style:none; counter-reset:n; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 22px; align-items:start; }}
 .rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
+.bek {{ position:absolute; pointer-events:none; line-height:0; }}
+.bek-judul {{ right:6px; bottom:4px; }} .bek-peta {{ left:292px; top:0; }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }}
+.ada-bek .num, .ada-bek .jd {{ padding-right:60px; }} .peta {{ position:relative; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
 @media print {{ html, body {{ background:none; }} .page {{ margin:0; }} }}
 </style></head><body><div class="page">
@@ -333,6 +342,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
   <div class="hook">{sorot_hook(hook)}.</div>
   <div class="sub">Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</div>
+  <div class="bek bek-judul">{bekantan("duduk", 168)}</div>
 </div><div class="hr">{piktogram_kayu(d)}</div></div>
 
 <div class="band2">
@@ -349,7 +359,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="panel">
     <div class="ptitle">Di mana bangunan rusak masih ditempati?</div>
     <div class="pnote">{esc(by[3]['pendek'])} Zona kecamatan perkiraan, bukan batas resmi.</div>
-    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}</div>
+    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}<div class="bek bek-peta">{bekantan("melambai", 150)}</div></div>
   </div>
   <div class="uta">
     <div class="lab">Insight utama</div>
@@ -369,9 +379,11 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 </div>
 
 <div class="row3">
-  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan")}
+  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan",
+        f'<div class="bek bek-kartu">{bekantan("gelantung", 104)}</div>')}
   {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
-  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)")}
+  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)",
+        f'<div class="bek bek-kartu">{bekantan("gelantung1", 104)}</div>')}
 </div>
 
 <div class="rek"><div class="h">{rumah_banjar(58, None, garis="#F2B7C3", air=True)}<span>Dampak &amp;<br>Rekomendasi</span></div><ol>
