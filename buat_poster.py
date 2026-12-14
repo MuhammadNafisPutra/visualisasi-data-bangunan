@@ -306,10 +306,10 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .page {{ position:relative; width:1123px; height:1587px; background:{PAPER}; padding:32px 38px 24px; margin:0 auto; overflow:hidden;
          display:flex; flex-direction:column; gap:8px; }}
 .page > * {{ flex:none; }}
-.hdr {{ display:grid; grid-template-columns:minmax(0,1fr) 300px; min-height:170px; position:relative; }}
+.hdr {{ display:grid; grid-template-columns:minmax(0,1fr) 372px; min-height:170px; position:relative; }}
 .hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
 .hl {{ position:relative; background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:16px 30px 26px; display:flex; flex-direction:column; justify-content:center; }}
-.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; padding:12px 12px 22px; }}
+.hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; gap:6px; padding:12px 6px 22px 12px; }}
 .pikto {{ background:rgba(245,238,228,.96); padding:9px 12px 8px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
 .pt {{ font-size:13.5px; line-height:1.2; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
 .rumah4 {{ display:flex; gap:4px; justify-content:center; margin:3px 0 1px; }}
@@ -366,7 +366,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
 .bek {{ position:absolute; pointer-events:none; line-height:0; }}
-.bek-judul {{ right:12px; bottom:28px; filter:drop-shadow(0 4px 5px rgba(30,0,8,.45)); }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
+.bek-kanan {{ flex:none; line-height:0; transform:scaleX(-1); filter:drop-shadow(0 4px 5px rgba(30,0,8,.45)); }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
 .ada-bek .num, .ada-bek .jd {{ padding-right:60px; }} .peta {{ position:relative; }}
 .pinggir {{ position:absolute; top:0; pointer-events:none; }} .pinggir.kiri {{ left:0; }} .pinggir.kanan {{ right:0; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
@@ -378,8 +378,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
   <div class="hook">{sorot_hook(hook)}.</div>
   <div class="sub">Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</div>
-  <div class="bek bek-judul">{bekantan("duduk", 146)}</div>
-</div><div class="hr">{piktogram_kayu(d)}</div></div>
+</div><div class="hr">{piktogram_kayu(d)}<div class="bek-kanan">{bekantan("duduk", 140)}</div></div></div>
 
 <div class="band2">
   <div class="masalah"><div class="lab">Masalah</div><p>{MASALAH}</p></div>
