@@ -366,7 +366,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
 .bek {{ position:absolute; pointer-events:none; line-height:0; }}
-.bek-kanan {{ flex:none; line-height:0; transform:scaleX(-1); filter:drop-shadow(0 4px 5px rgba(30,0,8,.45)); }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
+.bek-kanan {{ flex:none; line-height:0; align-self:flex-start; margin:-12px 4px 0 2px; transform:scaleX(-1); filter:drop-shadow(0 4px 5px rgba(30,0,8,.45)); }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
 .ada-bek .num, .ada-bek .jd {{ padding-right:60px; }} .peta {{ position:relative; }}
 .pinggir {{ position:absolute; top:0; pointer-events:none; }} .pinggir.kiri {{ left:0; }} .pinggir.kanan {{ right:0; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
@@ -378,7 +378,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="over">{LABEL_ATAS} · {k['n']} bangunan · {k['n_kec']} kecamatan</div>
   <div class="hook">{sorot_hook(hook)}.</div>
   <div class="sub">Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</div>
-</div><div class="hr">{piktogram_kayu(d)}<div class="bek-kanan">{bekantan("duduk", 140)}</div></div></div>
+</div><div class="hr">{piktogram_kayu(d)}<div class="bek-kanan">{bekantan("gelantung", 150)}</div></div></div>
 
 <div class="band2">
   <div class="masalah"><div class="lab">Masalah</div><p>{MASALAH}</p></div>
