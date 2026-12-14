@@ -332,7 +332,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .rek li {{ counter-increment:n; display:flex; gap:10px; font-size:14.5px; line-height:1.33; color:#FBE9ED; }}
 .rek li:before {{ content:counter(n); flex:none; width:16px; font-family:Bitter, Georgia, serif; font-weight:700; font-size:21px; color:#F2B7C3; line-height:1; }}
 .bek {{ position:absolute; pointer-events:none; line-height:0; }}
-.bek-judul {{ right:6px; bottom:4px; }} .bek-peta {{ left:292px; top:0; }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }}
+.bek-judul {{ right:6px; bottom:4px; }} .card {{ position:relative; }} .bek-kartu {{ right:10px; top:9px; }} .bek-duduk {{ top:14px; }}
 .ada-bek .num, .ada-bek .jd {{ padding-right:60px; }} .peta {{ position:relative; }}
 .foot {{ display:flex; justify-content:space-between; gap:20px; font-size:12px; color:{MUTED}; line-height:1.35; border-top:1px solid {RULE}; padding-top:6px; margin-top:auto; }}
 @media print {{ html, body {{ background:none; }} .page {{ margin:0; }} }}
@@ -359,7 +359,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
   <div class="panel">
     <div class="ptitle">Di mana bangunan rusak masih ditempati?</div>
     <div class="pnote">{esc(by[3]['pendek'])} Zona kecamatan perkiraan, bukan batas resmi.</div>
-    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}<div class="bek bek-peta">{bekantan("melambai", 150)}</div></div>
+    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}</div>
   </div>
   <div class="uta">
     <div class="lab">Insight utama</div>
@@ -381,7 +381,8 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 <div class="row3">
   {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan",
         f'<div class="bek bek-kartu">{bekantan("gelantung", 104)}</div>')}
-  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)")}
+  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)",
+        f'<div class="bek bek-kartu bek-duduk">{bekantan("melambai", 104)}</div>')}
   {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)",
         f'<div class="bek bek-kartu">{bekantan("gelantung1", 104)}</div>')}
 </div>
