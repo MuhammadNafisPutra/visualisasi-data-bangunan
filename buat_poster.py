@@ -25,12 +25,12 @@ import insight as ins
 BASE = Path(__file__).parent
 OUT = BASE / "poster"
 esc = html.escape
-PAPER, RULE, CRIMSON, MAROON, INK, MUTED = "#F5EEE4", "#DCCFC2", "#A31239", "#6B0B26", "#2A1418", "#76645F"
-GRID_LINE = "#EFE7DF"
+PAPER, RULE, CRIMSON, MAROON, INK, MUTED = "#FFFFFF", "#DCCFC2", "#A31239", "#6B0B26", "#2A1418", "#76645F"
+GRID_LINE = "#ECE6E1"
 
 # Sumber fakta di luar data survei (ditampilkan di poster). Jangan menambah klaim tanpa sumber.
-MASALAH = ("Pada 2024 Banjarmasin mencatat <b>135 titik kebakaran permukiman</b>. Menurut Kepala DPKP Kota Banjarmasin, "
-           "permukiman padat dan rumah berkonstruksi kayu membuat api cepat membesar (ANTARA, 2 Januari 2025).")  # HTML
+MASALAH = ("Tahun 2024 ada <b>135 titik kebakaran permukiman</b> di Banjarmasin. Menurut DPKP, rumah kayu "
+           "di permukiman padat membuat api cepat membesar (ANTARA, 2025).")  # HTML
 LABEL_ATAS = "Survei lapangan"
 IDENTITAS = "Muhammad Nafis Putra · 2410817210021 · Visualisasi Data 2026"
 
@@ -97,7 +97,7 @@ def peringkat(d):
         baris.append(f'<div class="rk"><div class="rn"><b>{esc(g.short(k))} <em>n={n}{g.kecil(n)}</em></b><span>{g.fmt(v)}</span></div>'
                      f'<div class="rb"><i style="width:{v / zmax * 100:.0f}%;background:{warna}"></i></div></div>')
     return ('<div class="rank"><div class="rh">Urutan kecamatan</div>'
-            '<div class="rsub">% bangunan rusak yang masih dihuni</div>' + "".join(baris) + "</div>")
+            '<div class="rsub">% rusak & masih dihuni</div>' + "".join(baris) + "</div>")
 
 
 def garis_poster(d, fs):
@@ -133,7 +133,7 @@ def bar_poster(d, fs):
 
 # ---------------- kalimat pendukung kartu (menambah informasi, tidak mengulang angka besar) ----------------
 def ket_lingkungan(r):
-    return r["lalu_apa"].split(". ")[0].rstrip(".") + "."
+    return "Sampah dan genangan bisa menjadi sarang nyamuk."
 
 
 def ket_kosong(d, r):
@@ -143,8 +143,8 @@ def ket_kosong(d, r):
         return r["pendek"]
     prk, prh = g.pct(rk[g.FISIK] == "Rusak"), g.pct(rh[g.FISIK] == "Rusak")
     mirip = ", hampir sama" if abs(prk - prh) < ins.BEDA_TIPIS else ""
-    return (f"Sebabnya, {g.fmt(g.pct(kos[g.JENIS] == 'Ruko'))} bangunan kosong adalah ruko. "
-            f"Pada rumah saja: kosong {g.fmt(prk)} vs dihuni {g.fmt(prh)}{mirip}.")
+    return (f"Sebab {g.fmt(g.pct(kos[g.JENIS] == 'Ruko'))} bangunan kosong adalah ruko. "
+            f"Pada rumah saja{mirip}: {g.fmt(prk)} vs {g.fmt(prh)}.")
 
 
 # ---------------- ilustrasi rumah Banjar (Bubungan Tinggi), tampak depan ----------------
@@ -251,7 +251,7 @@ def ket_komposisi(d):
     if len(per) < 2:
         return ""
     hi, lo = max(per, key=per.get), min(per, key=per.get)
-    return f"Bangunan baik terbanyak di <b>{esc(hi)} ({g.fmt(per[hi])})</b>, paling sedikit di <b>{esc(lo)} ({g.fmt(per[lo])})</b>."
+    return f"Bangunan baik tertinggi di <b>{esc(hi)} ({g.fmt(per[hi])})</b>, terendah di <b>{esc(lo)} ({g.fmt(per[lo])})</b>."
 
 
 def ket_bar(d):
@@ -261,13 +261,26 @@ def ket_bar(d):
         return ""
     rentang = lambda v: f"{min(v):.0f}–{max(v):.0f}%"
     if max(kos) - min(kos) < ins.BEDA_TIPIS <= max(rus) - min(rus):
-        return f"Bangunan kosong hampir sama di semua kecamatan (<b>{rentang(kos)}</b>); yang rusak lebih bervariasi (<b>{rentang(rus)}</b>)."
-    return f"Bangunan kosong berkisar <b>{rentang(kos)}</b>; yang rusak <b>{rentang(rus)}</b> per kecamatan."
+        return f"Kosong merata (<b>{rentang(kos)}</b>), rusak lebih bervariasi (<b>{rentang(rus)}</b>)."
+    return f"Kosong <b>{rentang(kos)}</b>, rusak <b>{rentang(rus)}</b> per kecamatan."
 
 
-def ket_ruko(r):
-    m = re.search(r"Dari ruko kosong itu,.*", r["apa"])
-    return (r["pendek"] + " " + m.group(0)) if m else r["pendek"]
+def ket_ruko(d):
+    ruko, rumah = d[d[g.JENIS] == "Ruko"], d[d[g.JENIS] == "Rumah"]
+    rk = ruko[ruko[g.HUNI] == "Kosong"]
+    if ruko.empty or rumah.empty or rk.empty:
+        return ""
+    return (f"Ruko kosong {g.fmt(g.pct(ruko[g.HUNI] == 'Kosong'))}, rumah {g.fmt(g.pct(rumah[g.HUNI] == 'Kosong'))}. "
+            f"{g.fmt(g.pct(rk[g.FISIK] == 'Baik'))} ruko kosong masih baik.")
+
+
+def ket_utama(d):
+    """Pembanding insight utama, versi ringkas poster."""
+    b = d[d[g.BAHAN].isin([g.KAYU, g.BATA])]
+    kayu, bata = b[b[g.BAHAN] == g.KAYU], b[b[g.BAHAN] == g.BATA]
+    pk, pb = g.pct(kayu[g.FISIK] == "Rusak"), g.pct(bata[g.FISIK] == "Rusak")
+    kali = f" ({pk / pb:.1f}×)".replace(".", ",") if pb else ""
+    return f"Padahal hanya {g.fmt(g.pct(b[g.BAHAN] == g.KAYU))} bangunan berdinding kayu. Kayu rusak {g.fmt(pk)}, bata {g.fmt(pb)}{kali}."
 
 
 def susun(d):
@@ -278,7 +291,7 @@ def susun(d):
     if utama is None or any(n not in by for n in (3, 4, 6, 7)):
         sys.exit("Insight belum lengkap pada data ini; poster tidak dibuat.")
     FS = 14  # huruf dasar grafik di poster
-    TINGGI_KARTU = 150
+    TINGGI_KARTU = 198
 
     def kartu(r, ket, fig_html, judul_grafik, hias=""):
         return (f'<div class="card{" ada-bek" if hias else ""}"><div class="band"></div>{hias}<div class="cb">'
@@ -286,10 +299,13 @@ def susun(d):
                 f'<div class="jd">{esc(r["judul"])}</div><div class="txt">{esc(ket)}</div>'
                 f'<div class="gt">{judul_grafik}</div>{fig_html}</div></div>')
 
-    rek = [r["sekarang_apa"] for r in [utama] + [by[3], by[7], by[4]]]
+    wilayah = re.search(r"dari (.+?)\.?$", by[3]["sekarang_apa"])
+    rek = ["Periksa dan sosialisasikan pencegahan kebakaran di bangunan kayu rusak yang dihuni.",
+           f"Mulai pemeriksaan kelayakan dari {wilayah.group(1) if wilayah else 'kecamatan tertinggi'}.",
+           "Kerja bakti dan cek jentik di sekitar bangunan rusak.",
+           "Pisahkan rumah dan ruko saat membaca data bangunan kosong."]
     # detail insight utama: kalimat pembanding saja (tanpa mengulang angka besar), tanpa kurung ganda
-    detail_utama = "Padahal " + utama["apa"].split(", padahal ", 1)[-1].split(" Pola")[0]
-    detail_utama = re.sub(r"\) \((.+?) kali lipat\)\.", r"), atau \1 kali lipat.", detail_utama)
+    detail_utama = ket_utama(d)
     hook = utama["pendek"].split(", padahal")[0]
     strip = b64(BASE / "assets" / "strip.png")
     maroon = b64(BASE / "assets" / "maroon.jpg")
@@ -310,7 +326,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .hdr:after {{ content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:url(data:image/png;base64,{strip}) repeat-x left center/auto 100%; }}
 .hl {{ position:relative; background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:16px 30px 26px; display:flex; flex-direction:column; justify-content:center; }}
 .hr {{ background:url(data:image/jpeg;base64,{b64(BASE / 'assets' / 'banner.jpg')}) center/cover; display:flex; align-items:center; justify-content:center; gap:6px; padding:12px 6px 22px 12px; }}
-.pikto {{ background:rgba(245,238,228,.96); padding:9px 12px 8px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
+.pikto {{ background:rgba(255,255,255,.96); padding:9px 12px 8px; box-shadow:0 3px 10px rgba(40,0,10,.35); border-top:3px solid {MAROON}; }}
 .pt {{ font-size:13.5px; line-height:1.2; font-weight:700; color:{INK}; text-align:center; letter-spacing:.01em; }}
 .rumah4 {{ display:flex; gap:4px; justify-content:center; margin:3px 0 1px; }}
 .pl {{ display:flex; gap:14px; justify-content:center; font-size:13px; font-weight:600; color:{INK}; }}
@@ -339,7 +355,7 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 .rk {{ margin-bottom:14px; }}
 .rn {{ display:flex; justify-content:space-between; font-size:14.5px; }}
 .rn span {{ font-family:Bitter, Georgia, serif; font-weight:700; }}
-.rb {{ height:10px; background:#F3ECE6; margin:3px 0 1px; }} .rb i {{ display:block; height:100%; }}
+.rb {{ height:10px; background:#F1EDEA; margin:3px 0 1px; }} .rb i {{ display:block; height:100%; }}
 .rn em {{ font-style:normal; font-weight:400; font-size:12px; color:{MUTED}; margin-left:4px; }}
 .uta {{ background:url(data:image/jpeg;base64,{maroon}) center/cover; color:white; padding:14px 18px 14px; display:flex; flex-direction:column; min-width:0; }}
 .uta .lab {{ color:#F2B7C3; }}
@@ -393,32 +409,32 @@ body {{ font-family:'Source Sans 3', Arial, sans-serif; color:{INK}; -webkit-pri
 <div class="main">
   <div class="panel">
     <div class="ptitle">Di mana bangunan rusak masih ditempati?</div>
-    <div class="pnote">{esc(by[3]['pendek'])} Zona kecamatan perkiraan, bukan batas resmi.</div>
-    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 326)}{peringkat(d)}</div>
+    <div class="pnote">{esc(by[3]['pendek'].split('. ', 1)[-1])} Zona perkiraan, bukan batas resmi.</div>
+    <div class="peta">{plot(peta_poster(d, FS + 1), 372, 364)}{peringkat(d)}</div>
   </div>
   <div class="uta">
     <div class="lab">Insight utama</div>
     <div class="num">{esc(utama['angka'])}</div>
     <div class="jd">{esc(utama['judul'])}</div>
     <div class="txt">{esc(detail_utama)}</div>
-    <div class="fig"><div class="gt">% rusak menurut bahan dinding (luas lingkaran = % rusak)</div>
-      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 156)}</div>
+    <div class="fig"><div class="gt">% rusak menurut bahan dinding</div>
+      {plot(g.g5_balon(d, fs=FS, maks=30, luar=True), KANAN - 12, 194)}</div>
   </div>
 </div>
 
 <div class="row2">
   <div class="panel"><div class="ptitle s">Komposisi kondisi fisik per kecamatan</div><div class="take">{ket_komposisi(d)}</div>
-    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), KOL2, 160)}</div>
+    {plot(g.g1_waffle_kecamatan(d, fs=FS - 1), KOL2, 190)}</div>
   <div class="panel"><div class="ptitle s">Bangunan kosong dan rusak per kecamatan</div><div class="take">{ket_bar(d)}</div>
-    {plot(bar_poster(d, FS - 1), KOL2, 160)}</div>
+    {plot(bar_poster(d, FS - 1), KOL2, 190)}</div>
 </div>
 
 <div class="row3">
-  {kartu(by[7], ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Lingkungan sekitar menurut kondisi bangunan",
+  {kartu(dict(by[7], judul="lingkungan rusak: sekitar bangunan rusak vs baik"), ket_lingkungan(by[7]), plot(garis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Kondisi lingkungan sekitar bangunan",
         f'<div class="bek bek-kartu">{bekantan("gelantung", 104)}</div>')}
-  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "Kondisi fisik menurut status hunian (angka tengah = % rusak)",
+  {kartu(by[4], ket_kosong(d, by[4]), plot(g.g4_donat(d, fs=FS - 1), KOL3, TINGGI_KARTU), "% rusak menurut status hunian",
         f'<div class="bek bek-kartu bek-duduk">{bekantan("melambai", 104)}</div>')}
-  {kartu(by[6], ket_ruko(by[6]), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian: rumah dan ruko (1 kotak = 1%)",
+  {kartu(by[6], ket_ruko(d), plot(waffle_jenis_poster(d, FS - 1), KOL3, TINGGI_KARTU), "Status hunian (1 kotak = 1%)",
         f'<div class="bek bek-kartu">{bekantan("gelantung1", 104)}</div>')}
 </div>
 
