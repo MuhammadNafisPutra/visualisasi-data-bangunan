@@ -2,7 +2,8 @@
 
 Jalankan : streamlit run app.py
 Data     : data/data_bangunan.xlsx (sheet pertama) atau unggah lewat sidebar.
-Struktur : insight.py (perhitungan insight) · grafik.py (7 visualisasi) · app.py (tampilan).
+Struktur : grafik.py (7 visualisasi) · app.py (tampilan). Dashboard hanya menyajikan data,
+           insight dan rekomendasi ada di poster dan laporan.
 """
 import base64
 import html
@@ -14,7 +15,6 @@ import streamlit as st
 LABEL_SUMBER = "Survei lapangan"
 
 import grafik as g
-import insight as ins
 
 BASE = Path(__file__).parent
 PAPER, RULE = "#F5EEE4", "#DCCFC2"
@@ -122,15 +122,12 @@ opsi = {c: sorted(df[c].dropna().unique()) for c in (g.JENIS, g.BAHAN)}
 f_jenis = st.sidebar.multiselect("Jenis bangunan", opsi[g.JENIS], default=opsi[g.JENIS])
 f_bahan = st.sidebar.multiselect("Bahan dinding", opsi[g.BAHAN], default=opsi[g.BAHAN])
 f_huni = st.sidebar.multiselect("Status hunian", g.ORD_HUNI, default=g.ORD_HUNI)
-st.sidebar.caption("Semua grafik dan kartu insight mengikuti filter. Baris yang kosong pada suatu kolom "
-                   "tidak dihitung di grafik yang memakai kolom itu.")
 d = df[df[g.KEC].isin(f_kec) & df[g.JENIS].isin(f_jenis) & df[g.BAHAN].isin(f_bahan) & df[g.HUNI].isin(f_huni)].copy()
 
 # ======================= header =======================
 st.markdown(f"""<div class="hdr"><div class="hl">
 <div class="over">{LABEL_SUMBER} · {len(df)} bangunan · {len(SEMUA_KEC)} kecamatan</div>
 <div class="brand"><img src="data:image/png;base64,{LOGO}" alt="Logo"><h1>Kondisi Fisik dan Status Hunian Bangunan di Kota Banjarmasin</h1></div>
-<p style="margin-top:.6rem">Seluruh data berasal dari pengamatan langsung di lapangan. Hasil dibaca sebagai indikasi awal, bukan bukti sebab-akibat.</p>
 </div><div class="hr"></div></div><div class="strip"></div>""", unsafe_allow_html=True)
 
 if d.empty:
@@ -154,41 +151,13 @@ st.markdown('<div class="kpis">' + "".join(
     for v, l, s, c in kartu) + "</div>", unsafe_allow_html=True)
 
 
-# ======================= insight =======================
-def baris(r):
-    return "".join(f'<div class="row"><b>{lbl}</b>{esc(r[key])}</div>' for lbl, key in
-                   (("APA", "apa"), ("MENGAPA (DUGAAN)", "mengapa"), ("LALU APA", "lalu_apa"), ("SEKARANG APA", "sekarang_apa")))
-
-
-daftar = ins.hitung_semua(d)
-st.markdown('<div class="sec">Temuan utama</div>', unsafe_allow_html=True)
-if daftar:
-    utama = [r for r in daftar if r.get("utama")]
-    lain = [r for r in daftar if not r.get("utama")]
-    no = 1
-    for r in utama:
-        warn = f'<div class="warn">⚠ {esc(r["peringatan"])}</div>' if r["peringatan"] else ""
-        st.markdown(f'<div class="main-ins"><div class="l"><div class="idx">Insight {no} · {esc(r["jenis"])}</div>'
-                    f'<div class="big">{esc(r["angka"])}</div><div class="jd">{esc(r["judul"])}</div></div>'
-                    f'<div class="r">{baris(r)}{warn}</div></div>', unsafe_allow_html=True)
-        no += 1
-    kartu_lain = []
-    for r in lain:
-        warn = f'<div class="warn">⚠ {esc(r["peringatan"])}</div>' if r["peringatan"] else ""
-        kartu_lain.append(f'<div class="ins"><div class="band"></div><div class="body">'
-                          f'<div class="idx">Insight {no} · {esc(r["jenis"])}</div><div class="big">{esc(r["angka"])}</div>'
-                          f'<div class="jd">{esc(r["judul"])}</div>{baris(r)}{warn}</div></div>')
-        no += 1
-    st.markdown('<div class="ins-grid">' + "".join(kartu_lain) + "</div>", unsafe_allow_html=True)
-else:
-    st.info("Data pada filter ini belum cukup untuk menghitung insight.")
-
 st.markdown('<div class="sec">Grafik</div>', unsafe_allow_html=True)
 
 
-def judul_grafik(no, teks, tanya):
+def judul_grafik(no, teks, satuan=""):
     st.markdown(f"### {no}. {teks}")
-    st.markdown(f'<div class="card-h">{tanya}</div>', unsafe_allow_html=True)
+    if satuan:   # hanya keterangan cara membaca grafik, bukan temuan
+        st.markdown(f'<div class="card-h">{satuan}</div>', unsafe_allow_html=True)
 
 
 def tampil(fig, pesan="Tidak ada data pada filter ini."):
@@ -201,40 +170,28 @@ def tampil(fig, pesan="Tidak ada data pada filter ini."):
 # baris 1
 c1, c2 = st.columns(2, gap="medium")
 with c1, st.container(border=True):
-    judul_grafik(1, "Komposisi kondisi fisik per kecamatan",
-                 "Bagaimana komposisi kondisi fisik bangunan di tiap kecamatan? Satu kotak = 1% bangunan.")
+    judul_grafik(1, "Komposisi kondisi fisik per kecamatan", "1 kotak = 1% bangunan")
     tampil(g.g1_waffle_kecamatan(d))
 with c2, st.container(border=True):
-    judul_grafik(2, "Bangunan kosong dan rusak per kecamatan",
-                 "Kecamatan mana yang memiliki persentase bangunan kosong dan rusak tertinggi?")
+    judul_grafik(2, "Bangunan kosong dan rusak per kecamatan")
     tampil(g.g2_bar_kecamatan(d))
 
 # baris 2
 c3, c4 = st.columns([3, 2], gap="medium")
 with c3, st.container(border=True):
-    judul_grafik(3, "Peta sebaran per kecamatan",
-                 "Bagaimana sebaran bangunan rusak yang masih dihuni antarkecamatan? "
-                 "<b>Zona kecamatan adalah perkiraan (diagram Voronoi), bukan batas resmi.</b>")
+    judul_grafik(3, "Peta sebaran per kecamatan")
     pilih = st.radio("Ukuran yang ditampilkan", list(g.UKURAN_PETA), horizontal=True, label_visibility="collapsed")
     if g.GEO_FILE.exists():
         tampil(g.g3_peta(d, g.UKURAN_PETA[pilih], pilih))
-        if pilih == "Rusak dan masih dihuni":
-            st.caption("Bangunan rusak yang masih dihuni (berpenghuni atau dipakai usaha) dibagi seluruh bangunan di kecamatan itu.")
-        elif pilih == "Dinding kayu/papan":
-            st.caption("Dihitung dari bangunan yang bahan dindingnya sudah pasti.")
-        elif pilih == "Lingkungan rusak":
-            st.caption("Dihitung dari bangunan yang kondisi lingkungannya tercatat. Lingkungan rusak = tumpukan sampah, semak lebat, genangan, atau wadah berair.")
     else:
         st.info("File zona kecamatan tidak ditemukan, jadi peta tidak ditampilkan.")
     st.markdown(
             f'<a href="{URL_PETA_3D}" target="_blank" rel="noopener" style="display:inline-block;margin-top:.3rem;padding:.4rem .9rem;'
             f'background:{MAROON};color:#fff;text-decoration:none;border-radius:2px;font-weight:600;font-size:.9rem">'
-            'Buka peta 3D interaktif (rumah Banjar) &#8599;</a>'
-            f'<div style="font-size:.78rem;color:{MUTED};margin-top:.25rem">Peta 3D memakai data lengkap, belum mengikuti filter di samping.</div>',
+            'Buka peta 3D interaktif (rumah Banjar) &#8599;</a>',
             unsafe_allow_html=True)
 with c4, st.container(border=True):
-    judul_grafik(4, "Kondisi fisik menurut status hunian",
-                 "Apakah bangunan kosong lebih rusak daripada bangunan yang dihuni? Angka di tengah = % rusak.")
+    judul_grafik(4, "Kondisi fisik menurut status hunian", "angka di tengah = % rusak")
     tampil(g.g4_donat(d))
     st.markdown(
         "".join(f'<span style="display:inline-block;width:12px;height:12px;background:{c};margin:0 4px 0 0"></span>'
@@ -243,43 +200,20 @@ with c4, st.container(border=True):
         "".join(f'<span style="display:inline-block;width:12px;height:12px;background:{c};margin:0 4px 0 0"></span>'
                 f'<span style="font-size:.85rem;margin-right:12px">{n}</span>' for n, c in g.C_HUNI.items()),
         unsafe_allow_html=True)
-    st.caption("Hijau pada status hunian berarti Berpenghuni, bukan kondisi Baik.")
 
 # baris 3
 c5, c6, c7 = st.columns(3, gap="medium")
 with c5, st.container(border=True):
-    judul_grafik(5, "Rusak menurut bahan dinding",
-                 "Apakah dinding kayu/papan lebih sering rusak? Luas lingkaran sebanding dengan % rusak.")
+    judul_grafik(5, "Rusak menurut bahan dinding", "luas lingkaran = % rusak")
     tampil(g.g5_balon(d))
 with c6, st.container(border=True):
-    judul_grafik(6, "Status hunian: rumah dan ruko",
-                 "Apakah ruko lebih sering kosong daripada rumah? Satu kotak = 1% bangunan.")
+    judul_grafik(6, "Status hunian: rumah dan ruko", "1 kotak = 1% bangunan")
     tampil(g.g6_waffle_jenis(d))
 with c7, st.container(border=True):
-    judul_grafik(7, "Lingkungan sekitar menurut kondisi bangunan",
-                 "Apakah lingkungan mengikuti kondisi bangunan? Garis menghubungkan tingkat kondisi, bukan waktu.")
+    judul_grafik(7, "Lingkungan sekitar menurut kondisi bangunan")
     tampil(g.g7_garis(d))
 
-# ======================= rekomendasi =======================
-if daftar:
-    st.markdown('<div class="rek"><h4>Rekomendasi</h4><ol>' + "".join(
-        f'<li><span>{esc(r["sekarang_apa"])}</span><small>insight {i}</small></li>' for i, r in enumerate(
-            [r for r in daftar if r.get("utama")] + [r for r in daftar if not r.get("utama")], 1))
-        + "</ol></div>", unsafe_allow_html=True)
 st.markdown('<div class="strip" style="margin-top:1.4rem"></div>', unsafe_allow_html=True)
 
-with st.expander("Catatan data"):
-    ex_b = int((~d[g.BAHAN].isin([g.KAYU, g.BATA])).sum())
-    ex_l = int(d[g.LINGK].isna().sum())
-    lengkap = ""   # data lengkap: tidak perlu catatan pengecualian
-    if ex_b or ex_l:   # hanya muncul bila ada data unggahan yang belum lengkap
-        lengkap = ((f"- {ex_b} bangunan dengan bahan dinding belum dikonfirmasi tidak dihitung pada grafik 5, insight bahan dinding, dan KPI kayu/papan.\n" if ex_b else "")
-                   + (f"- {ex_l} bangunan tanpa penilaian lingkungan tidak dihitung pada grafik 7 dan insight lingkungan.\n" if ex_l else ""))
-    st.markdown(
-        f"- Sumber: {g.sumber_teks(df)}, {len(df)} bangunan.\n"
-        + lengkap +
-        f"- Kelompok dengan n di bawah {ins.N_KECIL} diberi tanda ⚠. Selisih di bawah 5 poin persen ditulis \"hampir sama\".\n"
-        "- Zona kecamatan pada peta adalah perkiraan (diagram Voronoi), bukan batas resmi.\n"
-        "- Bagian MENGAPA berisi dugaan. Data tidak mencatat usia bangunan, pendapatan, atau lama bangunan kosong.")
 with st.expander("Tabel data (hasil filter)"):
     st.dataframe(d.drop(columns=["Sumber"], errors="ignore"), width="stretch", hide_index=True)

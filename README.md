@@ -28,10 +28,11 @@ Kecamatan, Kelurahan (tidak lengkap), Jenis Bangunan, Bahan Dinding, Kondisi Fis
 Python (pandas, NumPy), Plotly, Streamlit, MapLibre GL JS, Shapely, Playwright.
 
 ## Dashboard
-Enam KPI, filter (kecamatan, jenis bangunan, bahan dinding, status hunian), lima kartu insight, tujuh grafik, dan rekomendasi.
+Dashboard berfungsi sebagai penyaji data: enam KPI, filter (kecamatan, jenis bangunan, bahan dinding, status hunian),
+tujuh grafik, dan tabel data. Insight dan rekomendasi disajikan di poster, laporan, dan presentasi (ringkasannya di bawah).
 
-![Dashboard: KPI dan insight](docs/dashboard_insight.jpg)
-![Dashboard: tujuh grafik](docs/dashboard_grafik.jpg)
+![Dashboard: KPI dan grafik 1-2](docs/dashboard_utama.jpg)
+![Dashboard: grafik 3-7](docs/dashboard_grafik.jpg)
 
 ## Key Insights (n = 1.016)
 1. 148 dari 193 bangunan rusak yang masih dihuni (77%) berdinding kayu/papan; kayu/papan hanya 26% dari bangunan.
@@ -55,8 +56,8 @@ python peta_3d/buat_peta3d.py        # peta 3D -> docs/peta-3d/index.html (GitHu
 ```
 
 ## Struktur
-- `app.py` : tampilan dashboard (KPI, filter, insight, 7 grafik, rekomendasi), tema sasirangan.
-- `insight.py` : perhitungan 5 insight (APA, MENGAPA, LALU APA, SEKARANG APA) dari data.
+- `app.py` : tampilan dashboard (KPI, filter, 7 grafik, tabel data), tema sasirangan.
+- `insight.py` : perhitungan 5 insight (APA, MENGAPA, LALU APA, SEKARANG APA) dari data, dipakai poster.
 - `grafik.py` : 7 visualisasi, dipakai bersama oleh dashboard dan poster.
 - `buat_poster.py` : poster A3 dari data dan insight yang sama.
 - `data/kecamatan_perkiraan.geojson` : zona kecamatan PERKIRAAN (Voronoi), bukan batas resmi.
